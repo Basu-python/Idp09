@@ -1,0 +1,26 @@
+{
+  "name": "mitraide",
+  "version": "1.0.0",
+  "description": "MitraIDE — मित्र: AI-powered empathetic code editor with emotion detection",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:python": "uvicorn backend:app --reload --port 8000",
+    "test": "npm run test:frontend && npm run test:backend",
+    "test:frontend": "node test_frontend.js",
+    "test:backend": "py -3 -m pytest test_backend.py -v --tb=short",
+    "test:backend:watch": "pytest test_backend.py -v --tb=short -f",
+    "dev": "node server.js"
+  },
+  "keywords": ["ide", "ai", "emotion-detection", "claude", "face-api"],
+  "author": "MitraIDE Team",
+  "license": "ISC",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "jsdom": "^29.1.1"
+  }
+}

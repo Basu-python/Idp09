@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MitraIDE</title>
+  <link href="https://cdn.jsdelivr.net/npm/@vscode/codicons/dist/codicon.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <!-- Loader -->
+  <div id="loader">
+    <div style="font-size: 28px; font-weight: bold; margin-bottom: 20px;">MitraIDE</div>
+    <div
+      style="width: 40px; height: 40px; border: 3px solid rgba(0, 122, 204, 0.2); border-top-color: #007acc; border-radius: 50%; animation: spin 1s linear infinite;">
+    </div>
+    <style>
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </div>
+
+  <!-- Camera Modal -->
+  <div id="cam-modal" class="hidden">
+    <div class="cam-modal-box">
+      <i class="codicon codicon-device-camera-video"
+        style="font-size: 48px; color: var(--vscode-accent); margin-bottom: 20px; display: block;"></i>
+      <h2 style="color: var(--vscode-text-active); margin-bottom: 15px;">Enable Emotion AI</h2>
+      <p style="margin-bottom: 20px; line-height: 1.6; font-size: 13px; color: var(--vscode-text);">MitraIDE uses your
+        camera locally to detect when you are frustrated or focused, providing context-aware coding assistance in real
+        time.</p>
+      <div>
+        <button class="cam-allow" onclick="startCamera()">Allow Access</button>
+        <button class="cam-deny" onclick="denyCamera()">Skip</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vscode-layout">
+    <!-- TITLEBAR -->
+    <div id="titlebar">
+      <div class="tb-menu">
+        <span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Help</span>
+      </div>
+
+      <div class="tb-search">
+        <div class="search-input-wrapper">
+          <i class="codicon codicon-search"></i>
+          <input type="text" placeholder="Search files or run commands (F1)" onclick="openCommandPalette()" style="cursor: pointer;" readonly>
+        </div>
+      </div>
+
+      <div class="tb-actions">
+        <button class="tb-btn" onclick="toggleTheme()" title="Toggle Theme"><i
+            class="codicon codicon-color-mode"></i></button>
+        <button class="tb-btn" onclick="toggleVoice()" id="voice-btn" title="Toggle Voice"><i
+            class="codicon codicon-unmute"></i></button>
+        <button class="tb-btn" onclick="saveCode()" title="Save"><i class="codicon codicon-save"></i></button>
+        <button class="tb-btn" onclick="analyzeCode()" style="color: var(--success);" title="Run Analysis"><i
+            class="codicon codicon-play"></i></button>
+      </div>
+    </div>
+
+    <div id="main-area">
+      <!-- ACTIVITY BAR -->
+      <div id="activity-bar">
+        <div class="ab-icon active" title="Explorer" onclick="switchSidebarPanel('explorer', this)"><i class="codicon codicon-files"></i></div>
+        <div class="ab-icon" title="Search" onclick="switchSidebarPanel('search', this)"><i class="codicon codicon-search"></i></div>
+        <div class="ab-icon" title="Source Control" onclick="switchSidebarPanel('git', this)"><i class="codicon codicon-source-control"></i></div>
+        <div class="ab-icon" title="Emotion & Coach" onclick="switchSidebarPanel('coach', this)"><i class="codicon codicon-eye"></i></div>
+        <div class="ab-icon" title="Extensions" onclick="switchSidebarPanel('extensions', this)"><i class="codicon codicon-extensions"></i></div>
+        <div class="ab-spacer"></div>
+        <div class="ab-icon" title="Settings" onclick="switchSidebarPanel('settings', this)"><i class="codicon codicon-settings-gear"></i></div>
+      </div>
+
+      <!-- SIDEBAR -->
+      <div id="sidebar">
+        <!-- Explorer Panel -->
+        <div id="sb-panel-explorer" class="sb-panel">
+          <div class="sb-header">
+            EXPLORER
+            <div style="display: flex; gap: 6px; margin-left: auto;">
+              <button onclick="createNewFile()" class="sb-action-btn" title="New File"><i class="codicon codicon-new-file"></i></button>
+              <button onclick="createNewFolder()" class="sb-action-btn" title="New Folder"><i class="codicon codicon-new-folder"></i></button>
+            </div>
+          </div>
+          <div id="file-explorer" class="sb-content"></div>
+        </div>
+
+        <!-- Search Panel -->
+        <div id="sb-panel-search" class="sb-panel hidden">
+          <div class="sb-header">SEARCH</div>
+          <div class="sb-content" style="padding: 16px;">
+            <div class="search-inputs" style="display:flex; flex-direction:column; gap:6px; margin-bottom: 12px;">
+              <input type="text" id="search-input" placeholder="Search" style="width:100%; background:rgba(0,0,0,0.2); border:1px solid var(--border-color); color:var(--vscode-text-active); padding:4px 8px; border-radius:4px; font-size:11px; outline:none;" oninput="performSearch()">
+              <input type="text" id="replace-input" placeholder="Replace" style="width:100%; background:rgba(0,0,0,0.2); border:1px solid var(--border-color); color:var(--vscode-text-active); padding:4px 8px; border-radius:4px; font-size:11px; outline:none;">
+              <button class="tb-btn" style="padding:4px 8px; font-size:11px; font-weight:bold; color:var(--vscode-accent); border:1px solid var(--border-color); border-radius:4px;" onclick="performReplaceAll()">Replace All</button>
+            </div>
+            <div id="search-results" style="font-size:11px; color:var(--vscode-text); display:flex; flex-direction:column; gap:8px; max-height: 400px; overflow-y: auto;"></div>
+          </div>
+        </div>
+
+        <!-- Coach Panel -->
+        <div id="sb-panel-coach" class="sb-panel hidden">
+          <div class="sb-header">AI COACH & EMOTION AI</div>
+          <div class="sb-content">
+            <div class="sb-section">
+              <div class="sb-section-title"><i class="codicon codicon-chevron-down"></i> AI CAMERA</div>
+              <div class="sb-section-content">
+                <div id="camera-module">
+                  <video id="cam-video" autoplay muted playsinline></video>
+                  <canvas id="cam-canvas"></canvas>
+                  <div class="cam-status">
+                    <div class="cam-dot" id="cam-dot"></div>
+                    <div>
+                      <div class="cam-emotion-name" id="cam-emotion-name">No camera</div>
+                      <div class="cam-confidence" id="cam-confidence" style="font-size: 9px; opacity: 0.8;">Click Allow</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cam-actions" style="display:flex; gap: 6px; margin-top: 10px; margin-bottom: 10px;">
+                  <button onclick="startCamera()" class="tb-btn"
+                    style="flex:1; background: rgba(255,255,255,0.05); color: var(--vscode-text-active); font-size: 11px;"
+                    title="Start Camera"><i class="codicon codicon-play"></i> Start</button>
+                  <button onclick="capturePhoto()" class="tb-btn"
+                    style="flex:1; background: rgba(0, 240, 255, 0.15); color: var(--vscode-accent); font-size: 11px;"
+                    title="Capture Photo"><i class="codicon codicon-device-camera"></i> Capture</button>
+                  <button onclick="stopCamera()" class="tb-btn"
+                    style="flex:1; background: rgba(255, 85, 85, 0.15); color: var(--danger); font-size: 11px;"
+                    title="Stop Camera"><i class="codicon codicon-debug-stop"></i> Stop</button>
+                </div>
+
+                <div class="emotion-bars" id="emotion-bars">
+                  <div class="ebar"><span class="ebar-label">Happy</span>
+                    <div class="ebar-track">
+                      <div class="ebar-fill" id="eb-happy" style="width:0%;background:var(--success);"></div>
+                    </div><span class="ebar-pct" id="ep-happy">0%</span>
+                  </div>
+                  <div class="ebar"><span class="ebar-label">Sad</span>
+                    <div class="ebar-track">
+                      <div class="ebar-fill" id="eb-sad" style="width:0%;background:#007acc;"></div>
+                    </div><span class="ebar-pct" id="ep-sad">0%</span>
+                  </div>
+                  <div class="ebar"><span class="ebar-label">Frustrated</span>
+                    <div class="ebar-track">
+                      <div class="ebar-fill" id="eb-frustrated" style="width:0%;background:var(--danger);"></div>
+                    </div><span class="ebar-pct" id="ep-frustrated">0%</span>
+                  </div>
+                  <div class="ebar"><span class="ebar-label">Focused</span>
+                    <div class="ebar-track">
+                      <div class="ebar-fill" id="eb-focused" style="width:0%;background:var(--warn);"></div>
+                    </div><span class="ebar-pct" id="ep-focused">0%</span>
+                  </div>
+                  <div class="ebar"><span class="ebar-label">Neutral</span>
+                    <div class="ebar-track">
+                      <div class="ebar-fill" id="eb-neutral" style="width:0%;background:#a1a1aa;"></div>
+                    </div><span class="ebar-pct" id="ep-neutral">0%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sb-section" style="margin-top: 15px;">
+              <div class="sb-section-title"><i class="codicon codicon-chevron-down"></i> MOOD & PROGRESS</div>
+              <div class="sb-section-content">
+                <div class="mood-gauge">
+                  <div class="mood-arc-wrap">
+                    <canvas id="mood-canvas" width="110" height="60"></canvas>
+                    <div class="mood-num" id="mood-num">85</div>
+                  </div>
+                  <div class="mood-tag" id="mood-tag" style="color:var(--vscode-accent)">Feeling Great!</div>
+                </div>
+
+                <div class="prog-item">
+                  <div class="prog-header"><span>Focus Level</span><span id="pct-focus">85%</span></div>
+                  <div class="prog-track">
+                    <div class="prog-bar" id="bar-focus" style="width:85%;background:var(--vscode-accent);"></div>
+                  </div>
+                </div>
+                <div class="prog-item">
+                  <div class="prog-header"><span>Code Progress</span><span id="pct-prog">0%</span></div>
+                  <div class="prog-track">
+                    <div class="prog-bar" id="bar-prog" style="width:0%;background:var(--success);"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sb-section" style="margin-top: 15px;">
+              <div class="sb-section-title"><i class="codicon codicon-chevron-down"></i> SESSION STATS</div>
+              <div class="sb-section-content">
+                <div class="stats-grid">
+                  <div class="stat-card">
+                    <div style="font-size:18px;font-weight:bold;color:var(--vscode-text-active)" id="s-fixed">0</div>
+                    <div style="font-size:10px;opacity:0.8">Errors Fixed</div>
+                  </div>
+                  <div class="stat-card">
+                    <div style="font-size:18px;font-weight:bold;color:var(--vscode-text-active)" id="s-lines">0</div>
+                    <div style="font-size:10px;opacity:0.8">Lines</div>
+                  </div>
+                </div>
+                <div id="smart-tip"
+                  style="margin-top:10px;padding:10px;background:rgba(0,122,204,0.1);border-left:2px solid var(--vscode-accent);font-size:11px;">
+                  💡 Tip: Start small. Building premium code takes time!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Git Panel -->
+        <div id="sb-panel-git" class="sb-panel hidden">
+          <div class="sb-header">SOURCE CONTROL</div>
+          <div class="sb-content" style="padding: 12px;">
+            <div class="git-commit-box" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">
+              <input type="text" id="git-commit-msg" placeholder="Message (Ctrl+Enter to commit)" style="width:100%; background:rgba(0,0,0,0.2); border:1px solid var(--border-color); color:var(--vscode-text-active); padding:4px 8px; border-radius:4px; font-size:11px; outline:none;" onkeydown="if(event.ctrlKey && event.key==='Enter') gitCommit()">
+              <button class="tb-btn" style="padding:6px; font-size:11px; font-weight:bold; background:var(--vscode-accent); color:#fff; border-radius:4px; border:none; cursor:pointer;" onclick="gitCommit()">✓ Commit</button>
+            </div>
+            <div class="git-changes-section" style="margin-bottom:15px;">
+              <div class="git-section-title" style="font-size:10px; font-weight:bold; color:var(--vscode-text-secondary); text-transform:uppercase; margin-bottom:6px; border-bottom:1px solid var(--border-color); padding-bottom:3px;">Changes</div>
+              <div id="git-unstaged-list" style="display:flex; flex-direction:column; gap:2px;"></div>
+            </div>
+            <div class="git-staged-section" style="margin-bottom:15px;">
+              <div class="git-section-title" style="font-size:10px; font-weight:bold; color:var(--vscode-text-secondary); text-transform:uppercase; margin-bottom:6px; border-bottom:1px solid var(--border-color); padding-bottom:3px;">Staged Changes</div>
+              <div id="git-staged-list" style="display:flex; flex-direction:column; gap:2px;"></div>
+            </div>
+            <div class="git-history-section">
+              <div class="git-section-title" style="font-size:10px; font-weight:bold; color:var(--vscode-text-secondary); text-transform:uppercase; margin-bottom:6px; border-bottom:1px solid var(--border-color); padding-bottom:3px;">Commit History</div>
+              <div id="git-history-list" style="display:flex; flex-direction:column; gap:4px; max-height:120px; overflow-y:auto; border:1px solid var(--border-color); padding:6px; border-radius:4px; background:rgba(0,0,0,0.1);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extensions Panel -->
+        <div id="sb-panel-extensions" class="sb-panel hidden">
+          <div class="sb-header">EXTENSIONS: MARKETPLACE</div>
+          <div class="sb-content" style="padding: 12px; display:flex; flex-direction:column; gap:10px;">
+            <div class="ext-card" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:11px; color:var(--vscode-text-active);">Prettier - Code Formatter</strong>
+                <button class="tb-btn ext-btn" data-ext="prettier" style="padding:2px 6px; font-size:10px; border:1px solid var(--border-color);" onclick="toggleInstallExtension('prettier', this)">Install</button>
+              </div>
+              <p style="font-size:10px; color:var(--vscode-text-secondary); line-height:1.3;">Opinionated formatter. Auto-formats files on save.</p>
+            </div>
+            <div class="ext-card" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:11px; color:var(--vscode-text-active);">Python Tools</strong>
+                <button class="tb-btn ext-btn" data-ext="python" style="padding:2px 6px; font-size:10px; border:1px solid var(--border-color);" onclick="toggleInstallExtension('python', this)">Install</button>
+              </div>
+              <p style="font-size:10px; color:var(--vscode-text-secondary); line-height:1.3;">Linting, debugging, and code intelligence for Python code.</p>
+            </div>
+            <div class="ext-card" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:11px; color:var(--vscode-text-active);">GitLens</strong>
+                <button class="tb-btn ext-btn" data-ext="gitlens" style="padding:2px 6px; font-size:10px; border:1px solid var(--border-color);" onclick="toggleInstallExtension('gitlens', this)">Install</button>
+              </div>
+              <p style="font-size:10px; color:var(--vscode-text-secondary); line-height:1.3;">Supercharge Git capability. Visualizes commit authors inline.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Panel -->
+        <div id="sb-panel-settings" class="sb-panel hidden">
+          <div class="sb-header">SETTINGS</div>
+          <div class="sb-content" style="padding: 16px;">
+            <div class="settings-section">
+              <div class="settings-title" style="font-size:10px; font-weight:bold; color:var(--vscode-accent); letter-spacing:1px; margin-bottom:10px; text-transform:uppercase;">Empathy Settings</div>
+              <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:10px; color:var(--vscode-text-active);">
+                <span>Voice Assistant</span>
+                <button id="settings-voice-btn" class="tb-btn" style="padding:4px 8px; font-size:11px;" onclick="toggleVoice()">🔇 Off</button>
+              </div>
+              <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:10px; color:var(--vscode-text-active);">
+                <span>Editor Theme</span>
+                <button id="settings-theme-btn" class="tb-btn" style="padding:4px 8px; font-size:11px;" onclick="toggleTheme()">Dark</button>
+              </div>
+            </div>
+            <div class="settings-section" style="margin-top: 20px;">
+              <div class="settings-title" style="font-size:10px; font-weight:bold; color:var(--vscode-accent); letter-spacing:1px; margin-bottom:10px; text-transform:uppercase;">AI Configuration</div>
+              <div class="settings-row-vertical" style="display:flex; flex-direction:column; font-size:12px; color:var(--vscode-text-active);">
+                <label for="groq-api-key-input" style="margin-bottom:6px;">Groq API Key</label>
+                <div style="display:flex; gap: 6px; width: 100%;">
+                  <input type="password" id="groq-api-key-input" placeholder="gsk_..." style="flex:1; background:rgba(0,0,0,0.2); border:1px solid var(--border-color); color:var(--vscode-text-active); padding:4px 8px; border-radius:4px; font-size:11px; outline:none;">
+                  <button class="tb-btn" style="padding:4px 8px; font-size:11px; color:var(--vscode-accent); font-weight:bold;" onclick="saveApiKey()">Save</button>
+                </div>
+                <p style="font-size:9px; opacity:0.7; margin-top:6px; line-height:1.3;">Stops API usage limits and enables real-time Groq feedback.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EDITOR AREA -->
+      <div id="editor-area">
+        <div class="file-tabs" id="file-tabs" style="display: none;">
+          <div class="file-tab active lt" data-lang="javascript">
+            <i class="codicon codicon-symbol-file" style="color: #ecc024;"></i> main.js <i
+              class="codicon codicon-close close"></i>
+          </div>
+          <div class="file-tab lt" data-lang="python">
+            <i class="codicon codicon-symbol-file" style="color: #3572A5;"></i> main.py <i
+              class="codicon codicon-close close"></i>
+          </div>
+          <div class="file-tab lt" data-lang="html">
+            <i class="codicon codicon-symbol-file" style="color: #e34c26;"></i> index.html <i
+              class="codicon codicon-close close"></i>
+          </div>
+        </div>
+
+        <div class="breadcrumbs">
+          MitraIDE <span class="bc-sep"><i class="codicon codicon-chevron-right"></i></span> src <span class="bc-sep"><i
+              class="codicon codicon-chevron-right"></i></span> <span id="bc-filename"
+            style="color:var(--vscode-text-active)">main.js</span>
+        </div>
+
+        <!-- CUSTOM FILE TABS -->
+        <div id="custom-file-tabs" class="custom-file-tabs">
+          <div class="tab-placeholder">No files open</div>
+        </div>
+
+        <div id="frust-banner">
+          <i class="codicon codicon-warning" style="font-size: 24px; color: var(--warn);"></i>
+          <div><b style="color:var(--vscode-text-active)">Hang in there!</b> <span class="fb-text">You've hit the same
+              issue a few times.</span></div>
+          <button onclick="document.getElementById('frust-banner').classList.remove('show')"
+            style="margin-left:auto; background:transparent; border:none; color:inherit; cursor:pointer;"><i
+              class="codicon codicon-close"></i></button>
+        </div>
+
+        <div id="editor-wrapper">
+          <div id="typing-light"></div>
+          <div class="line-nums" id="line-nums">1</div>
+          <textarea id="code-editor" spellcheck="false" placeholder="// Start typing your premium code..."></textarea>
+        </div>
+
+        <!-- BOTTOM PANEL -->
+        <div id="bottom-area">
+          <div class="panel-tabs">
+            <div class="ptab active" onclick="switchPanel('output')">OUTPUT</div>
+            <div class="ptab" onclick="switchPanel('terminal')">TERMINAL</div>
+            <div class="ptab" onclick="switchPanel('problems')" id="problems-tab-btn">PROBLEMS (0)</div>
+            <div class="ptab" onclick="switchPanel('feedback')">AI FEEDBACK</div>
+            <div class="ptab" onclick="switchPanel('emotion')">EMOTION FEED</div>
+            <div style="flex:1"></div>
+            <div class="panel-actions">
+              <div class="ptab" onclick="clearActivePanel()" title="Clear Panel"><i class="codicon codicon-trash"></i>
+              </div>
+              <div class="ptab" onclick="document.getElementById('bottom-area').style.display='none'"
+                title="Close Panel"><i class="codicon codicon-close"></i></div>
+            </div>
+          </div>
+          <div class="panel-content-wrap">
+            <div id="output-panel" class="panel-view active">
+              <div id="output-log">
+                <div class="ll"><span class="ll-p">›</span><span class="ll-t ll-info">MitraIDE initialized.</span></div>
+              </div>
+            </div>
+            <div id="terminal-panel" class="panel-view" style="padding:0; height:100%;">
+              <div id="terminal-content" style="font-family:var(--font-monospace); font-size:12px; height:calc(100% - 25px); overflow-y:auto; padding:10px; color:#a3e635; background:#000;">
+                <div>MitraIDE Virtual Terminal v1.0</div>
+                <div>Type 'help' to see list of available commands.</div>
+                <div id="terminal-history"></div>
+              </div>
+              <div style="display:flex; align-items:center; background:#000; padding:0 10px; height:25px; border-top:1px solid #1e1e1e;">
+                <span style="color:#a3e635; font-family:var(--font-monospace); font-size:12px; margin-right:4px;">$</span>
+                <input type="text" id="terminal-input" style="flex:1; background:transparent; border:none; color:#fff; font-family:var(--font-monospace); font-size:12px; outline:none;" onkeydown="handleTerminalCommand(event)">
+              </div>
+            </div>
+            <div id="problems-panel" class="panel-view">
+              <div id="problems-list" style="font-family:var(--font-monospace); font-size:12px; display:flex; flex-direction:column; gap:4px; overflow-y:auto; height:100%;">
+                <div style="color:var(--success);">✓ No problems have been detected in the workspace.</div>
+              </div>
+            </div>
+            <div id="feedback-panel" class="panel-view">
+              <div id="feedback-log">
+                <div class="fb-card">
+                  <div class="fb-title"><i class="codicon codicon-sparkle" style="color:var(--success)"></i> Hello,
+                    Developer!</div>
+                  <div class="fb-body">This is your premium coding environment. Let's build something amazing today.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="emotion-panel" class="panel-view">
+              <div id="emotion-feed">
+                <div class="emo-feed-card">
+                  <div style="font-size: 24px;">🤖</div>
+                  <div>
+                    <div style="font-weight:600; color:var(--vscode-text-active); font-size: 12px;">Waiting for
+                      camera...</div>
+                    <div style="font-size:11px; margin-top: 2px;">Allow camera access for real-time support.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <div id="statusbar">
+      <div class="s-item" id="sb-branch"><i class="codicon codicon-git-branch"></i> main</div>
+      <div class="s-item" id="sb-errors"
+        onclick="document.getElementById('bottom-area').style.display='flex'; switchPanel('output');"><i
+          class="codicon codicon-error"></i> 0</div>
+      <div class="s-item" id="sb-cam"><i class="codicon codicon-device-camera-video"></i> Off</div>
+      <div style="flex:1"></div>
+      <div class="s-item" id="sb-cursor">Ln 1, Col 1</div>
+      <div class="s-item">Spaces: 2</div>
+      <div class="s-item">UTF-8</div>
+      <div class="s-item" id="sb-lang"><i class="codicon codicon-symbol-file"></i> JavaScript</div>
+      <div class="s-item" id="sb-mood" title="Emotion AI Active"><i class="codicon codicon-smiley"></i> 85</div>
+      <div class="s-item" id="sb-voice"><i class="codicon codicon-unmute"></i> Voice Off</div>
+    </div>
+
+    <div id="ai-thinking" style="display:none"></div>
+  </div>
+
+  <!-- Toast & Overlays -->
+  <div class="toast" id="toast"></div>
+  <div id="emotion-badge" style="display:none"><span class="e-face"></span><span id="eb-emotion"></span></div>
+
+  <span id="s-time" style="display:none">0m</span>
+  <span id="bar-conf" style="display:none"></span>
+  <span id="pct-conf" style="display:none"></span>
+  <span id="s-repeat" style="display:none"></span>
+
+  <!-- Photo Viewer Modal -->
+  <div id="photo-modal" class="hidden">
+    <div class="photo-modal-box">
+      <h2 style="color: var(--vscode-text-active); margin-bottom: 15px; font-size: 16px;">Captured Photo</h2>
+      <div class="photo-container">
+        <img id="captured-photo" src="" alt="Captured">
+      </div>
+      <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px;">
+        <button class="cam-deny" onclick="closePhotoModal()">Close</button>
+        <button class="cam-allow" onclick="downloadPhoto()"><i class="codicon codicon-desktop-download"></i> Save
+          Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal -->
+  <div id="command-palette" class="hidden" onclick="closeCommandPalette()">
+    <div class="cmd-palette-box" onclick="event.stopPropagation()">
+      <input type="text" id="cmd-palette-input" placeholder="Type a command to execute..." oninput="filterPalette()" onkeydown="handlePaletteKey(event)">
+      <div id="cmd-palette-list"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    /* ─── Global Keyboard Shortcuts ─── */
+    document.addEventListener('keydown', function(e) {
+      // F1 or Ctrl+Shift+P → Command Palette
+      if (e.key === 'F1' || (e.ctrlKey && e.shiftKey && e.key === 'P')) {
+        e.preventDefault();
+        openCommandPalette();
+      }
+      // Ctrl+Alt+Enter → Run Code
+      if (e.ctrlKey && e.altKey && e.key === 'Enter') {
+        e.preventDefault();
+        if (typeof runCode === 'function') runCode();
+      }
+      // Ctrl+` → Terminal
+      if (e.ctrlKey && e.key === '`') {
+        e.preventDefault();
+        const ba = document.getElementById('bottom-area');
+        if (ba) ba.style.display = 'flex';
+        switchPanel('terminal');
+      }
+      // Ctrl+Shift+F → Search
+      if (e.ctrlKey && e.shiftKey && e.key === 'F') {
+        e.preventDefault();
+        const el = document.querySelector('.ab-icon[title="Search"]');
+        if (el) switchSidebarPanel('search', el);
+      }
+      // Ctrl+Shift+G → Git
+      if (e.ctrlKey && e.shiftKey && e.key === 'G') {
+        e.preventDefault();
+        const el = document.querySelector('.ab-icon[title="Source Control"]');
+        if (el) switchSidebarPanel('git', el);
+      }
+      // Ctrl+B → Toggle Sidebar
+      if (e.ctrlKey && e.key === 'b') {
+        e.preventDefault();
+        const sb = document.getElementById('sidebar');
+        if (sb) sb.style.display = sb.style.display === 'none' ? 'flex' : 'none';
+      }
+      // Escape → Close palette
+      if (e.key === 'Escape') {
+        const palette = document.getElementById('command-palette');
+        if (palette && !palette.classList.contains('hidden')) closeCommandPalette();
+      }
+    });
+
+    /* ─── Restore extension install states on page load ─── */
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof restoreExtensionStates === 'function') restoreExtensionStates();
+      if (typeof renderGitPanel === 'function') renderGitPanel();
+    });
+  </script>
+</body>
+
+</html>
